@@ -34,6 +34,17 @@ def _process_response(
         return response
 
 
+def _add_common_user_agent(request_kwargs: Dict[str, Any]) -> Dict[str, Any]:
+    """Add a common user agent to the headers in the given request kwargs, unless there already is a user agent."""
+    from d8s_user_agents import user_agent_common
+
+    headers = dict(request_kwargs.get("headers") or {})
+    if not any(name.lower() == "user-agent" and value for name, value in headers.items()):
+        headers["User-Agent"] = user_agent_common()
+
+    return {**request_kwargs, "headers": headers}
+
+
 def get(
     url,
     *,
@@ -43,17 +54,8 @@ def get(
     **request_kwargs,
 ):
     """Make a GET request to the given URL."""
-    from d8s_user_agents import user_agent_common
-
     if use_common_user_agent:
-        user_agent = user_agent_common()
-        if request_kwargs.get("headers"):
-            if not request_kwargs["headers"].get("User-Agent"):
-                request_kwargs["headers"]["User-Agent"] = user_agent
-            # if there is already a user agent provided, use that
-        else:
-            headers = {"User-Agent": user_agent}
-            request_kwargs["headers"] = headers
+        request_kwargs = _add_common_user_agent(request_kwargs)
 
     response = requests.get(url, **request_kwargs)
 
@@ -69,8 +71,11 @@ def get(
     return result
 
 
-def head(url, *, process_response: bool = False, **kwargs):
+def head(url, *, use_common_user_agent: bool = True, process_response: bool = False, **kwargs):
     """Make a head request."""
+    if use_common_user_agent:
+        kwargs = _add_common_user_agent(kwargs)
+
     response = requests.head(url, **kwargs)
 
     if process_response:
@@ -90,6 +95,7 @@ def _data_is_json(data: Any) -> bool:
 def post(
     url,
     *,
+    use_common_user_agent: bool = True,
     update_headers_for_datatype: bool = True,
     process_response: bool = False,
     process_response_as_bytes: bool = False,
@@ -102,6 +108,9 @@ def post(
         if _data_is_json(data):
             request_kwargs["data"] = json.dumps(data)
             request_kwargs = _update_header_for_json(**request_kwargs)
+
+    if use_common_user_agent:
+        request_kwargs = _add_common_user_agent(request_kwargs)
 
     response = requests.post(url, **request_kwargs)
 
@@ -141,6 +150,7 @@ def _update_header_for_json(**kwargs):
 def put(
     url,
     *,
+    use_common_user_agent: bool = True,
     update_headers_for_datatype: bool = True,
     process_response: bool = False,
     process_response_as_bytes: bool = False,
@@ -153,6 +163,9 @@ def put(
         if _data_is_json(data):
             request_kwargs["data"] = json.dumps(data)
             request_kwargs = _update_header_for_json(**request_kwargs)
+
+    if use_common_user_agent:
+        request_kwargs = _add_common_user_agent(request_kwargs)
 
     response = requests.put(url, **request_kwargs)
 
@@ -171,11 +184,15 @@ def put(
 def delete(
     url,
     *,
+    use_common_user_agent: bool = True,
     process_response: bool = False,
     process_response_as_bytes: bool = False,
     **request_kwargs,
 ):
     """Make a DELETE request to the given URL with the given data."""
+    if use_common_user_agent:
+        request_kwargs = _add_common_user_agent(request_kwargs)
+
     response = requests.delete(url, **request_kwargs)
 
     if process_response or process_response_as_bytes:
