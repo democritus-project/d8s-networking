@@ -1,3 +1,5 @@
+from unittest import mock
+
 import pytest
 import requests
 
@@ -6,6 +8,7 @@ from d8s_networking import (
     get,
     head,
     headers_update,
+    patch,
     post,
     put,
     requests_basic_auth,
@@ -103,6 +106,101 @@ def test_delete():
 
     response = delete("https://jsonplaceholder.typicode.com/posts/1")
     assert response.status_code == 200
+
+
+def _make_response(
+    status_code=200,
+    body=b"",
+    content_type="application/json",
+    method="PATCH",
+    url="https://example.com/items/1",
+):
+    response = requests.Response()
+    response.status_code = status_code
+    response._content = body
+    response.headers["Content-Type"] = content_type
+    response.request = requests.Request(method, url).prepare()
+    return response
+
+
+def test_patch_returns_response_by_default():
+    response = _make_response(body=b'{"id": 1}')
+    with mock.patch("d8s_networking.networking.requests.patch", return_value=response) as request:
+        result = patch("https://example.com/items/1", data="raw-body", headers={"X-Test": "1"}, timeout=5)
+    assert result is response
+    request.assert_called_once_with("https://example.com/items/1", data="raw-body", headers={"X-Test": "1"}, timeout=5)
+
+
+@pytest.mark.parametrize(
+    ("data", "serialized"),
+    [
+        ({"title": "foo"}, '{"title": "foo"}'),
+        ([1, 2], "[1, 2]"),
+    ],
+)
+def test_patch_json_data_updates_headers_and_processes_json_response(data, serialized):
+    response = _make_response(body=b'{"id": 1, "title": "foo"}')
+    with mock.patch("d8s_networking.networking.requests.patch", return_value=response) as request:
+        result = patch("https://example.com/items/1", data=data, process_response=True)
+    assert result == {"id": 1, "title": "foo"}
+    request.assert_called_once_with(
+        "https://example.com/items/1",
+        data=serialized,
+        headers={"Content-Type": "application/json"},
+    )
+
+
+def test_patch_json_data_preserves_existing_content_type_and_headers():
+    response = _make_response(body=b"{}")
+    with mock.patch("d8s_networking.networking.requests.patch", return_value=response) as request:
+        result = patch(
+            "https://example.com/items/1",
+            data={"title": "foo"},
+            headers={"Content-Type": "application/merge-patch+json", "X-Test": "1"},
+        )
+    assert result is response
+    request.assert_called_once_with(
+        "https://example.com/items/1",
+        data='{"title": "foo"}',
+        headers={"Content-Type": "application/merge-patch+json", "X-Test": "1"},
+    )
+
+    with mock.patch("d8s_networking.networking.requests.patch", return_value=response) as request:
+        patch("https://example.com/items/1", data={"title": "foo"}, headers={"X-Test": "1"})
+    request.assert_called_once_with(
+        "https://example.com/items/1",
+        data='{"title": "foo"}',
+        headers={"X-Test": "1", "Content-Type": "application/json"},
+    )
+
+
+def test_patch_can_disable_datatype_header_updates():
+    response = _make_response(body=b"{}")
+    with mock.patch("d8s_networking.networking.requests.patch", return_value=response) as request:
+        result = patch("https://example.com/items/1", data={"title": "foo"}, update_headers_for_datatype=False)
+    assert result is response
+    request.assert_called_once_with("https://example.com/items/1", data={"title": "foo"})
+
+
+def test_patch_process_response_returns_text_and_bytes():
+    response = _make_response(body=b"plain text", content_type="text/plain")
+    with mock.patch("d8s_networking.networking.requests.patch", return_value=response):
+        assert patch("https://example.com/items/1", process_response=True) == "plain text"
+        assert patch("https://example.com/items/1", process_response_as_bytes=True) == b"plain text"
+        assert (
+            patch("https://example.com/items/1", process_response=True, process_response_as_bytes=True) == b"plain text"
+        )
+
+
+def test_patch_error_response_is_printed_and_returned(capsys):
+    response = _make_response(status_code=422, body=b'{"error": "invalid"}')
+    with mock.patch("d8s_networking.networking.requests.patch", return_value=response):
+        result = patch("https://example.com/items/1", process_response=True)
+        result_as_bytes = patch("https://example.com/items/1", process_response_as_bytes=True)
+    assert result is response
+    assert result_as_bytes is response
+    output = capsys.readouterr().out
+    assert output.count('422 error from PATCH https://example.com/items/1: {"error": "invalid"}') == 2
 
 
 def test_urllib3_backoff_factor_executions_1():

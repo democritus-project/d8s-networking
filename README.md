@@ -78,6 +78,17 @@ Once imported, you can use any of the functions listed below.
         """Make a PUT request to the given URL with the given data."""
     ```
   - ```python
+    def patch(
+        url,
+        *,
+        update_headers_for_datatype: bool = True,
+        process_response: bool = False,
+        process_response_as_bytes: bool = False,
+        **request_kwargs,
+    ):
+        """Make a PATCH request to the given URL with the given data."""
+    ```
+  - ```python
     def delete(
         url,
         *,
