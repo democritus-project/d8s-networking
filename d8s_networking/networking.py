@@ -168,6 +168,36 @@ def put(
     return result
 
 
+def patch(
+    url,
+    *,
+    update_headers_for_datatype: bool = True,
+    process_response: bool = False,
+    process_response_as_bytes: bool = False,
+    **request_kwargs,
+):
+    """Make a PATCH request to the given URL with the given data."""
+    has_data = request_kwargs.get("data")
+    if update_headers_for_datatype and has_data:
+        data = request_kwargs["data"]
+        if _data_is_json(data):
+            request_kwargs["data"] = json.dumps(data)
+            request_kwargs = _update_header_for_json(**request_kwargs)
+
+    response = requests.patch(url, **request_kwargs)
+
+    if process_response or process_response_as_bytes:
+        result = _process_response(
+            response,
+            url,
+            process_response_as_bytes=process_response_as_bytes,
+        )
+    else:
+        result = response
+
+    return result
+
+
 def delete(
     url,
     *,
