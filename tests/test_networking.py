@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import pytest
 import requests
 
@@ -103,6 +105,41 @@ def test_delete():
 
     response = delete("https://jsonplaceholder.typicode.com/posts/1")
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("function", [get, head, post, put, delete])
+def test_use_common_user_agent(function):
+    url = "https://example.com"
+    with (
+        patch(f"d8s_networking.networking.requests.{function.__name__}") as request,
+        patch("d8s_user_agents.user_agent_common", return_value="common agent"),
+    ):
+        function(url)
+        assert request.call_args.kwargs["headers"] == {"User-Agent": "common agent"}
+
+        headers = {"Foo": "Bar"}
+        function(url, headers=headers)
+        assert request.call_args.kwargs["headers"] == {"Foo": "Bar", "User-Agent": "common agent"}
+        assert headers == {"Foo": "Bar"}
+
+        function(url, headers={"user-agent": "mine"})
+        assert request.call_args.kwargs["headers"] == {"user-agent": "mine"}
+
+        function(url, use_common_user_agent=False)
+        assert "headers" not in request.call_args.kwargs
+
+
+@pytest.mark.parametrize("function", [post, put])
+def test_use_common_user_agent_with_json_data(function):
+    with (
+        patch(f"d8s_networking.networking.requests.{function.__name__}") as request,
+        patch("d8s_user_agents.user_agent_common", return_value="common agent"),
+    ):
+        function("https://example.com", data={"a": 1})
+        assert request.call_args.kwargs["headers"] == {
+            "Content-Type": "application/json",
+            "User-Agent": "common agent",
+        }
 
 
 def test_urllib3_backoff_factor_executions_1():

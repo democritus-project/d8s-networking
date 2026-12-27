@@ -48,13 +48,14 @@ Once imported, you can use any of the functions listed below.
         """Make a GET request to the given URL."""
     ```
   - ```python
-    def head(url, *, process_response: bool = False, **kwargs):
+    def head(url, *, use_common_user_agent: bool = True, process_response: bool = False, **kwargs):
         """Make a head request."""
     ```
   - ```python
     def post(
         url,
         *,
+        use_common_user_agent: bool = True,
         update_headers_for_datatype: bool = True,
         process_response: bool = False,
         process_response_as_bytes: bool = False,
@@ -70,6 +71,7 @@ Once imported, you can use any of the functions listed below.
     def put(
         url,
         *,
+        use_common_user_agent: bool = True,
         update_headers_for_datatype: bool = True,
         process_response: bool = False,
         process_response_as_bytes: bool = False,
@@ -81,6 +83,7 @@ Once imported, you can use any of the functions listed below.
     def delete(
         url,
         *,
+        use_common_user_agent: bool = True,
         process_response: bool = False,
         process_response_as_bytes: bool = False,
         **request_kwargs,
